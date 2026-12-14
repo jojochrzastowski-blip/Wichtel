@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dein Wichtelgeschenk</title>
+<meta name="claude:search" content="Eine kleine, einfache Wichtelgeschenk-Seite. Man klickt sich durch lustige Quizfragen, wartet auf einen Ladebildschirm mit Countdown und bekommt am Ende einen Gutschein-Code zum Freirubbeln und Kopieren. Hell, bunt, Weihnachtsthema.">
+<style>
+:root{--bg:#fff;--fg:#222;--card:#f5f7fb;--line:#d9dde6;--blue:#1e88e5;--red:#e53935;--green:#43a047;--yel:#fdd835;--org:#fb8c00;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--fg:#f2f2f2;--card:#22262e;--line:#3a3f4a}}
+:root[data-theme="dark"]{--bg:#15171c;--fg:#f2f2f2;--card:#22262e;--line:#3a3f4a}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;overflow-x:hidden}
+.card{width:100%;max-width:460px;background:var(--card);border:4px solid var(--blue);border-radius:20px;padding:28px 22px;text-align:center}
+h1{margin:0 0 12px;font-size:30px;color:var(--red)}
+h2{margin:0 0 18px;font-size:21px;line-height:1.35}
+p{font-size:17px;line-height:1.5;margin:0 0 18px}
+.emoji{font-size:64px;margin-bottom:8px}
+button{font:inherit;font-weight:700;font-size:17px;border:0;border-radius:12px;padding:13px 22px;cursor:pointer;background:var(--blue);color:#fff;margin:5px 0}
+button.opt{display:block;width:100%;background:var(--bg);color:var(--fg);border:2px solid var(--line)}
+button.opt:active{border-color:var(--blue)}
+button.green{background:var(--green)}
+button.gray{background:#888}
+.msg{font-weight:700;min-height:26px;margin-top:10px}
+.bad{color:var(--red)}.good{color:var(--green)}
+.timer{font-size:46px;font-weight:800;color:var(--org);margin:14px 0}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .3s}
+#skip{position:fixed;z-index:5;transition:left .25s,top .25s}
+.voucher{border:3px dashed var(--org);border-radius:14px;padding:16px 10px;background:var(--bg);margin-bottom:10px}
+.scratch{position:relative;width:300px;max-width:100%;height:70px;margin:12px auto;border-radius:10px;overflow:hidden;touch-action:none}
+.code{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;font-size:20px;letter-spacing:1px;background:var(--yel);color:#222;user-select:text}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="card" id="app"></div>
+<button id="skip" class="gray hidden">Überspringen</button>
+
+<script>
+var CODE = "DBTY-DLLD-MRXJ-9RRJ";
+var app = document.getElementById("app");
+var ac = null;
+
+function audio(){ try{ if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); }catch(e){} return ac; }
+
+function play(notes, tempo){
+  var c = audio(); if(!c) return;
+  var t = c.currentTime + 0.05;
+  notes.forEach(function(n){
+    var f = n[0], d = n[1]*tempo;
+    if(f){
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+d*0.95);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+d);
+    }
+    t += d;
+  });
+}
+var E=659,G=784,C=523,D=587,F=698,A=880;
+var JINGLE=[[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],[F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2]];
+
+function show(html){ app.innerHTML = html; window.scrollTo(0,0); }
+
+function start(){
+  show('<div class="emoji">🎁</div><h1>Dein Wichtelgeschenk</h1><p>Frohe Weihnachten!</p><button id="b">Weiter</button>');
+  document.getElementById("b").onclick = intro;
+}
+
+function intro(){
+  show('<div class="emoji">🧩</div><h2>Bevor du dein Geschenk abholen kannst, musst du Aufgaben lösen.</h2><button id="b">OK</button>');
+  document.getElementById("b").onclick = q1;
+}
+
+function quiz(title, answers, isRight, wrongText, rightText, next){
+  var h = '<h2>'+title+'</h2>';
+  answers.forEach(function(a,i){ h += '<button class="opt" data-i="'+i+'">'+a+'</button>'; });
+  h += '<div class="msg" id="m"></div><button id="n" class="green hidden">Weiter</button>';
+  show(h);
+  var m = document.getElementById("m"), n = document.getElementById("n"), done = false;
+  app.querySelectorAll(".opt").forEach(function(b){
+    b.onclick = function(){
+      if(done) return;
+      if(isRight(+b.dataset.i)){
+        done = true; m.className = "msg good"; m.textContent = rightText; n.classList.remove("hidden");
+        b.style.borderColor = "var(--green)";
+      } else { m.className = "msg bad"; m.textContent = wrongText; b.style.borderColor = "var(--red)"; }
+    };
+  });
+  n.onclick = next;
+}
+
+function q1(){
+  var ans = ["1.122.814","1.099.314","987.654","1.122.184","1.204.814"];
+  quiz("Was ist 7 × 23 × (12 + √100) × 317 ?", ans,
+    function(i){ return i===0; },
+    "Du Vollidiot 🤦", "Okay, du bist doch schlauer als gedacht 🧠", q2);
+}
+
+function q2(){
+  quiz("Wer ist dein Lieblingslehrer?", ["Herr Pfeifer","Herr Pfeifer","Herr Pfeifer","Niemand"],
+    function(i){ return i<3; },
+    "Falsch! Denk nochmal nach 😤", "Richtig! 👏", q3);
+}
+
+function q3(){
+  show('<div class="emoji">🎵</div><h2>Musik-Aufgabe</h2><p>Diese Aufgabe darfst du überspringen.</p>'+
+    '<button id="s" class="gray">Überspringen</button>');
+  document.getElementById("s").onclick = q4;
+}
+
+function q4(){
+  show('<h2>Okay, nun die finale Aufgabe.<br>Wen magst du am meisten?</h2>'+
+    '<button class="opt">Deine Familie</button><button class="opt">Deinen Lehrer</button><button class="opt">Geld</button><button class="opt">Dich selbst</button>'+
+    '<div class="msg good" id="m"></div>');
+  app.querySelectorAll(".opt").forEach(function(b){
+    b.onclick = function(){
+      document.getElementById("m").textContent = "Alles richtig! 🎉";
+      app.querySelectorAll(".opt").forEach(function(x){ x.disabled = true; });
+      setTimeout(loading, 1200);
+    };
+  });
+}
+
+var timerId = null;
+function loading(){
+  show('<div class="emoji">⏳</div><h2>Dein Geschenk wird geladen…</h2>'+
+    '<div class="bar"><i id="bar"></i></div><div class="timer" id="t">1:00</div><p>Verbleibende Zeit</p>');
+  var sec = 60, tEl = document.getElementById("t"), bar = document.getElementById("bar"), p = 5;
+  tEl.textContent = "1:00";
+  timerId = setInterval(function(){
+    sec--; if(sec < 1) sec = 60;
+    tEl.textContent = sec===60 ? "1:00" : "0:"+(sec<10?"0":"")+sec;
+    p = Math.min(95, p+1); bar.style.width = p+"%"; if(p>=95) p = 5;
+  },1000);
+  var skip = document.getElementById("skip"), clicks = 0;
+  skip.classList.remove("hidden");
+  skip.style.left = "calc(50% - 60px)"; skip.style.top = "78%";
+  skip.onclick = function(){
+    clicks++;
+    if(clicks >= 10){ skip.classList.add("hidden"); clearInterval(timerId); voucher(); return; }
+    var x = Math.random()*(window.innerWidth-150), y = Math.random()*(window.innerHeight-70);
+    skip.style.left = Math.max(5,x)+"px"; skip.style.top = Math.max(5,y)+"px";
+  };
+}
+
+function voucher(){
+  show('<div class="emoji">🎄</div><h1>Dein Gutschein</h1>'+
+    '<div class="voucher"><b style="font-size:22px">V-Bucks Gutschein</b><div style="font-size:34px;font-weight:800;color:var(--blue)">10 €</div>'+
+    '<p style="margin:8px 0 0;font-size:15px">Kratze das Feld frei, am besten mit einer Münze, auf der Temu steht.</p>'+
+    '<div class="scratch"><div class="code" id="code">'+CODE+'</div><canvas id="cv"></canvas></div></div>'+
+    '<button id="cp" class="green hidden">Code kopieren</button><div class="msg good" id="m"></div>');
+  play(JINGLE,0.22);
+  var cv = document.getElementById("cv"), box = cv.parentNode, W = box.clientWidth, H = box.clientHeight;
+  cv.width = W; cv.height = H;
+  var x = cv.getContext("2d");
+  x.fillStyle = "#9e9e9e"; x.fillRect(0,0,W,H);
+  x.fillStyle = "#eee"; x.font = "bold 18px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText("Hier kratzen", W/2, H/2);
+  x.globalCompositeOperation = "destination-out";
+  var down = false, revealed = false;
+  function pos(e){ var r = cv.getBoundingClientRect(); return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]; }
+  function scratch(e){
+    if(!down) return;
+    var p = pos(e); x.beginPath(); x.arc(p[0],p[1],16,0,7); x.fill();
+    if(!revealed) check();
+  }
+  function check(){
+    try{
+      var d = x.getImageData(0,0,W,H).data, c = 0, n = 0;
+      for(var i=3;i<d.length;i+=64){ n++; if(d[i]===0) c++; }
+      if(c/n > 0.45){ revealed = true; x.clearRect(0,0,W,H); document.getElementById("cp").classList.remove("hidden"); }
+    }catch(e){ revealed = true; document.getElementById("cp").classList.remove("hidden"); }
+  }
+  cv.addEventListener("pointerdown", function(e){ down = true; cv.setPointerCapture(e.pointerId); scratch(e); });
+  cv.addEventListener("pointermove", scratch);
+  cv.addEventListener("pointerup", function(){ down = false; });
+  document.getElementById("cp").onclick = function(){
+    var m = document.getElementById("m");
+    function ok(){ m.textContent = "Kopiert ✔"; }
+    try{ navigator.clipboard.writeText(CODE).then(ok, fallback); }catch(e){ fallback(); }
+    function fallback(){
+      var r = document.createRange(); r.selectNodeContents(document.getElementById("code"));
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      m.textContent = "Code markiert. Jetzt lange drücken und kopieren.";
+    }
+  };
+}
+
+start();
+</script>
+</body>
+</html>
